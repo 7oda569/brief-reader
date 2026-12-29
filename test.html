@@ -30,7 +30,22 @@
     كل بريف بيتقرا بنفس المحرك اللي في <a href="./index.html">الأداة</a> — مفيش نتايج مكتوبة بإيدي.
   </footer>
 </div>
-<script src="./brief-engine.js"></script>
+<script src="./brief-engine.js?v=4"></script>
+<script type="module">
+  try {
+    const m = await import("./kilo-client.js?v=4");
+    const kilo = m.createKilo();
+    if (window.BriefEngine) {
+      window.BriefEngine.ModelLayer.ask = async function (text) {
+        const t0 = Date.now();
+        try {
+          const r = await kilo.askJSON({ system: "You read design briefs. Reply with valid JSON only.", user: window.BriefEngine.ModelLayer.prompt(text), max_tokens: 1200 });
+          return { ok: true, json: r.data, model: r.meta.model, ms: Date.now() - t0 };
+        } catch (e) { return { ok: false, error: String((e && e.message) || e), ms: Date.now() - t0 }; }
+      };
+    }
+  } catch (e) { console.warn("kilo", e); }
+</script>
 <script>
 const BRIEFS=[
  "بوستر ماتش كورة، ١٠٨٠×١٣٥٠، الأهلي ضد الزمالك، الجمعة ٨ مساءً، على ملعب القاهرة، للجمهور على فيسبوك",
@@ -115,12 +130,13 @@ async function runLive(){
   }
   if(!RULES){ box.textContent="القواعد لسه بتحمّل…"; return; }
   if(!window.BriefEngine || !window.BriefEngine.ModelLayer.ready()){ box.innerHTML='<span class="fail2">الموديل مش متاح في المتصفح ده — القواعد بس.</span>'; return; }
-  box.textContent="ببعت الـ٣ بريفات للموديل…";
+  box.textContent="ببعت الـ٣ بريفات للموديل (بالتوازي، مهلة ٢٠ ثانية)…";
+  const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(res=>setTimeout(()=>res({source:"rules",error:"مهلة "+Math.round(ms/1000)+" ثانية — القواعد كمّلت",spec:{},p:{}}),ms))]);
+  const results=await Promise.all(MODEL_BRIEFS.map(b=>withTimeout(window.BriefEngine.runAsync(b, RULES), 20000).catch(e=>({source:"rules",error:String(e),spec:{},p:{}}))));
   const rows=[]; let modelCount=0;
-  for(const b of MODEL_BRIEFS){
-    let r;
-    try { r = await window.BriefEngine.runAsync(b, RULES); }
-    catch(e){ r = { source:"rules", error:String(e), spec:{}, p:{} }; }
+  for(let i=0;i<MODEL_BRIEFS.length;i++){
+    const b=MODEL_BRIEFS[i];
+    const r=results[i];
     if(r.source==="model") modelCount++;
     const s=r.spec||{};
     rows.push({brief:b, source:r.source, model:s.model||"—", ms:s.modelMs||0, err:r.error||"", type:(r.p&&r.p.typeName)||"—", size:s.meta?(s.meta.w+"×"+s.meta.h):"—", body:s.meta?s.meta.body:"—"});
