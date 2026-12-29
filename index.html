@@ -104,7 +104,7 @@ let RULES=null;
 
 fetch("./brief-rules.json?v=3",{cache:"no-store"})
   .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
-  .then(d=>{RULES=d.rules;})
+  .then(d=>{RULES=d.rules; if(window.__pendingBrief){ const t=window.__pendingBrief; window.__pendingBrief=null; render(t); }})
   .catch(e=>{console.warn("rules",e);});
 
 function modelState(){
@@ -177,7 +177,7 @@ document.querySelectorAll("#ex .chip").forEach(b=>b.onclick=()=>{$("#brief").val
 $("#brief").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")render($("#brief").value);});
 modelState();
 const q=new URLSearchParams(location.search).get("brief");
-if(q){$("#brief").value=q;render(q);}
+if(q){$("#brief").value=q; if(RULES){render(q);} else {window.__pendingBrief=q;} }
 </script>
 </body>
 </html>
