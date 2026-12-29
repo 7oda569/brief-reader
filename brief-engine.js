@@ -677,7 +677,7 @@
     if (!spec) return "";
     const badge = b => `<span class="bbadge">${esc(b)}</span>`;
     let h = `<div class="bspec">`;
-    h += `<div class="bhead"><div class="btitle">${esc(spec.title)}</div><div class="bsub">${esc(spec.subtitle)}</div><div class="bbadges">${spec.badges.map(badge).join("")}</div></div>`;
+    h += `<div class="bhead"><div class="btitle">${esc(spec.title)}</div><div class="bsub">${iso(esc(spec.subtitle))}</div><div class="bbadges">${spec.badges.map(badge).join("")}</div></div>`;
     if (spec.question) h += `<div class="bq"><b>سؤال واحد:</b> ${esc(spec.question)}</div>`;
     spec.sections.forEach((s, i) => {
       h += `<div class="bsec"><h4><span class="bn">${i + 1}</span>${esc(s.h)}</h4>`;

@@ -90,7 +90,7 @@ function renderChecks(){
 function renderSummary(){
   const rows=RUNS.map((r,i)=>{
     const m=r.spec.meta;
-    return "<tr><td>"+(i+1)+"</td><td>"+esc(r.p.typeName)+"</td><td>"+m.w+"×"+m.h+"</td><td>"+esc(BriefEngine.MODES[m.mode].name)+"</td><td>"+esc(BriefEngine.PALETTES[m.palette].name.split("—")[0])+"</td><td>"+m.body+"px</td><td>"+r.spec.rules.length+"</td><td>"+(r.p.confidence==="high"?"واثق":r.p.confidence==="medium"?"متوسط":"ضعيف")+"</td></tr>";
+    return "<tr><td>"+(i+1)+"</td><td>"+esc(r.p.typeName)+"</td><td dir=\"ltr\">"+m.w+"×"+m.h+"</td><td>"+esc(BriefEngine.MODES[m.mode].name)+"</td><td>"+esc(BriefEngine.PALETTES[m.palette].name.split("—")[0])+"</td><td dir=\"ltr\">"+m.body+"px</td><td>"+r.spec.rules.length+"</td><td>"+(r.p.confidence==="high"?"واثق":r.p.confidence==="medium"?"متوسط":"ضعيف")+"</td></tr>";
   }).join("");
   $("#summary").innerHTML='<span class="lbl">الخلاصة — كل بريف طلع منه إيه</span><div style="overflow-x:auto"><table><tr><th>#</th><th>النوع</th><th>المقاس</th><th>الوضع</th><th>الباليت</th><th>نص</th><th>قواعد</th><th>ثقة</th></tr>'+rows+'</table></div>';
 }
@@ -99,7 +99,7 @@ function renderList(){
   $("#list").innerHTML=RUNS.map((r,i)=>{
     const p=r.p, s=r.spec, m=s.meta;
     const facts=[p.typeName,p.size.w+"×"+p.size.h,p.platform?p.platform.name:"من غير منصة",p.audience.name,"وضع "+BriefEngine.MODES[m.mode].name].concat(p.elements.map(e=>e.name));
-    let html='<details class="tbrief"'+(i===0?" open":"")+'><summary><span class="tnum">'+(i+1)+'</span><span>'+esc(p.typeName)+'</span><span class="tmeta">'+m.w+"×"+m.h+" · "+m.body+"px</span></summary><div class=\"tbody\">";
+    let html='<details class="tbrief"'+(i===0?" open":"")+'><summary><span class="tnum">'+(i+1)+'</span><span>'+esc(p.typeName)+'</span><span class="tmeta" dir="ltr">'+m.w+"×"+m.h+" · "+m.body+"px</span></summary><div class=\"tbody\">";
     html+='<div class="tquote">'+esc(r.t)+'</div>';
     html+='<div class="tfacts">'+facts.map(f=>'<span class="bbadge">'+esc(f)+'</span>').join("")+'</div>';
     if(p.unknown&&p.unknown.length) html+='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+p.unknown.map(w=>'«'+esc(w)+'»').join('، ')+'</div>';
