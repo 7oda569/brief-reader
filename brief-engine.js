@@ -728,46 +728,139 @@
      ولو مفيش مفتاح القواعد بتشتغل لوحدها زي ما هي.
      ============================================================ */
   const MODEL_KEY = "dastour.brief.model";
+  const KILO = { provider: "kilo", base: "https://ai-gateway.kilo.ai/api/v1", model: "kilo-auto/free", label: "Kilo AI Gateway" };
+
+  function sizeFromWH(w, h, src) {
+    const ratio = Math.round((Math.max(w, h) / Math.min(w, h)) * 100) / 100;
+    const named = ratio === 1 ? "مربع 1:1" : ratio === 1.25 ? "4:5" : ratio === 1.78 ? "16:9" : ratio === 1.41 ? "A-series 1:1.41" : ratio === 1.91 ? "1.91:1" : ratio === 1.5 ? "3:2" : "نسبة " + ratio + ":1";
+    return { w: w, h: h, label: named, src: src || "من البريف نفسه", assumed: false, dpi: (w >= 2400 && h >= 2400) ? 300 : 0 };
+  }
+
   const ModelLayer = {
     cfg() { try { return JSON.parse(localStorage.getItem(MODEL_KEY) || "null"); } catch (e) { return null; } },
     save(cfg) { try { localStorage.setItem(MODEL_KEY, JSON.stringify(cfg || {})); return true; } catch (e) { return false; } },
     clear() { try { localStorage.removeItem(MODEL_KEY); return true; } catch (e) { return false; } },
-    ready() { const c = this.cfg(); return !!(c && c.key && c.provider); },
-    /* بيرجّع نفس شكل parse() بالظبط، ومعلّم عليه source:"model" */
-    async parse(text) {
+    /* الافتراضي: Kilo Gateway — مجاني ومن غير مفتاح. لو المستخدم اختار «بدون موديل» بنحترمه */
+    effective() {
       const c = this.cfg();
-      if (!c || !c.key) throw new Error("مفيش مفتاح محفوظ — القواعد شغالة.");
-      const schema = {
-        type: "one of: match,score,lineup,edu,info,religious,quote,product,restaurant,event,brand,other",
-        format: "one of: reel,thumb,print,carousel,none",
-        width: "number", height: "number",
-        platform: "facebook|instagram|story|whatsapp|youtube|x|linkedin|print|unknown",
-        audience: "general|students|parents|fans|women|youth|kids|business|designers",
-        elements: "array of: logo,players,verse,price,discount,product,code,contact,pitch,photo,copy,date,venue,sponsors,chart,menu",
-        unknown: "array of phrases you did not understand",
-        question: "one question or null",
-        assumptions: "array of short strings"
-      };
-      const prompt = "أنت قارئ بريفات تصميم. اقرأ البريف المصري ده وطلّع JSON بس، بنفس المفاتيح دي: " + JSON.stringify(schema) + "\nقواعد: متخمنش حاجة مش متأكد منها — حطها في unknown واسأل سؤال واحد في question. البريف:\n" + text;
-      let out;
-      if (c.provider === "gemini") {
-        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + (c.model || "gemini-2.0-flash") + ":generateContent?key=" + encodeURIComponent(c.key);
-        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } }) });
-        if (!r.ok) throw new Error("الموديل رفض: HTTP " + r.status);
+      if (c && c.disabled) return null;
+      if (c && c.provider) return { provider: c.provider, base: c.base || (c.provider === "kilo" ? KILO.base : ""), model: c.model || (c.provider === "kilo" ? KILO.model : ""), key: c.key || "" };
+      return { provider: "kilo", base: KILO.base, model: KILO.model, key: "" };
+    },
+    ready() { const c = this.effective(); return !!(c && c.base && (typeof navigator === "undefined" || navigator.onLine !== false)); },
+    label() { const c = this.effective(); return c ? (c.provider === "kilo" ? KILO.label : c.provider) + " · " + c.model : "القواعد بس"; },
+
+    prompt(text) {
+      return [
+        "أنت قارئ بريفات تصميم لمصمم مصري. اقرأ البريف وطلّع JSON بس، من غير أي كلام قبله أو بعده.",
+        'المفاتيح المطلوبة: {"type":..., "format":..., "width":..., "height":..., "platform":..., "audience":..., "elements":[...], "unknown":[...], "assumptions":[...]}',
+        "type من: " + TYPES.filter(t => t.kind === "genre").map(t => t.id).join(", "),
+        "format من: " + TYPES.filter(t => t.kind === "format").map(t => t.id).join(", ") + " أو null",
+        "platform من: " + PLATFORMS.map(p => p.id).join(", ") + " أو null",
+        "audience من: " + AUDIENCES.map(a => a.id).join(", "),
+        "elements من: " + ELEMENTS.map(e => e.id).join(", "),
+        "قواعد صارمة: متخمنش حاجة مش متأكد منها — حطها في unknown. width/height أرقام بكسل بس لو البريف قالها، وإلا null. ممنوع تخترع مقاس أو أرقام خطوط. ردك JSON صالح بس.",
+        "البريف: " + text
+      ].join("\n");
+    },
+
+    async ask(text, timeoutMs) {
+      const c = this.effective();
+      if (!c || !c.base) return { ok: false, error: "مفيش موديل متظبط" };
+      const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, timeoutMs || 9000);
+      const t0 = Date.now();
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (c.key) headers["Authorization"] = "Bearer " + c.key;
+        const r = await fetch(c.base.replace(/\/$/, "") + "/chat/completions", {
+          method: "POST", signal: ctl ? ctl.signal : undefined, headers: headers,
+          body: JSON.stringify({ model: c.model, temperature: 0, messages: [{ role: "user", content: this.prompt(text) }] })
+        });
+        if (!r.ok) { const b = await r.text().catch(() => ""); throw new Error("HTTP " + r.status + (b ? " · " + b.slice(0, 120) : "")); }
         const j = await r.json();
-        out = JSON.parse(j.candidates[0].content.parts[0].text);
-      } else {
-        const base = c.base || "https://api.openai.com/v1";
-        const r = await fetch(base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.key }, body: JSON.stringify({ model: c.model || "gpt-4o-mini", temperature: 0, response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] }) });
-        if (!r.ok) throw new Error("الموديل رفض: HTTP " + r.status);
-        const j = await r.json();
-        out = JSON.parse(j.choices[0].message.content);
-      }
-      return out;
+        const raw = String(j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : "");
+        const clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+        const json = JSON.parse(clean.slice(clean.indexOf("{"), clean.lastIndexOf("}") + 1));
+        return { ok: true, json: json, model: j.model || c.model, ms: Date.now() - t0, raw: raw.slice(0, 300) };
+      } catch (e) {
+        return { ok: false, error: String(e && e.message ? e.message : e), ms: Date.now() - t0 };
+      } finally { clearTimeout(timer); }
     }
   };
 
-  const API = { version: VERSION, norm: norm, contrast: contrast, parse: parse, build: build, run: function (t, rules) { return build(parse(t), rules); }, renderHTML: renderHTML, toText: toText, ModelLayer: ModelLayer, TYPES: TYPES, PALETTES: PALETTES, MODES: MODES, PLATFORMS: PLATFORMS, AUDIENCES: AUDIENCES, ELEMENTS: ELEMENTS };
+  /* دمج رد الموديل مع القواعد — القواعد هي الحكم في الأرقام */
+  function mergeModel(p, m) {
+    const notes = [], used = [];
+    if (!m || typeof m !== "object") return { notes: ["الموديل رجّع رد مش JSON — اترفض بالكامل."], used: [] };
+    const g = TYPES.find(t => t.kind === "genre" && t.id === m.type);
+    if (g && g.id !== p.genre.id) { p.genre = g; used.push("النوع"); }
+    else if (m.type && !g && m.type !== p.genre.id) notes.push("الموديل قال نوع مش في القائمة («" + m.type + "») — اترفض.");
+    const f = m.format ? TYPES.find(t => t.kind === "format" && t.id === m.format) : null;
+    if (f) { p.format = f; used.push("الصيغة"); }
+    const mw = m.width != null ? m.width : m.width_px, mh = m.height != null ? m.height : m.height_px;
+    if (mw != null && mh != null) {
+      const w = Math.round(+mw), h = Math.round(+mh);
+      const ratio = Math.max(w, h) / Math.min(w, h);
+      if (w >= 100 && h >= 100 && w <= 20000 && h <= 20000 && ratio <= 4) { p.size = sizeFromWH(w, h, "من الموديل"); used.push("المقاس"); }
+      else notes.push("الموديل رجّع مقاس مش منطقي (" + mw + "×" + mh + ") — اترفض، واستخدمت مقاس القواعد.");
+    }
+    if (m.platform) { const pl = PLATFORMS.find(x => x.id === m.platform); if (pl) { p.platform = pl; used.push("المنصة"); } else notes.push("منصة مش معروفة («" + m.platform + "») — اترفضت."); }
+    if (m.audience) { const a = AUDIENCES.find(x => x.id === m.audience); if (a) { p.audience = a; p.audienceFound = true; used.push("الجمهور"); } }
+    if (Array.isArray(m.elements)) {
+      const els = m.elements.map(id => ELEMENTS.find(e => e.id === id)).filter(Boolean);
+      if (els.length) { p.elements = els; used.push("العناصر"); }
+    }
+    if (Array.isArray(m.unknown) && m.unknown.length) notes.push("الموديل قال مش فاهم: " + m.unknown.slice(0, 5).join("، "));
+    p.modeId = p.genre.mode; p.paletteId = p.genre.palette;
+    if (p.genre.id === "other" && p.format) { if (p.format.palette) p.paletteId = p.format.palette; if (p.format.id === "thumb") p.modeId = "swiss"; if (p.format.id === "print") p.modeId = "editorial"; }
+    p.typeName = p.genre.id === "other" && p.format ? p.format.name : p.genre.name + (p.format ? " · " + p.format.name : "");
+    if (used.length) p.assumptions = ["الموديل عدّل: " + used.join(" · ") + " — والقواعد حسبت كل الأرقام من بعده."].concat(p.assumptions || []);
+    return { notes: notes, used: used };
+  }
+
+  /* فحص المواصفة بعد البناء: أي رقم مش منطقي يترفض ويتقال */
+  function validateSpec(spec, p) {
+    const bad = [];
+    const m = spec.meta, w = m.w, h = m.h;
+    const marginRow = spec.sections[0].rows.find(r => r.k === "الهامش الآمن");
+    const mx = marginRow ? parseInt(String(marginRow.v).replace(/[^\d]/g, ""), 10) : 0;
+    const pct = w ? (mx / w) * 100 : 0;
+    if (!(pct >= 3 && pct <= 16)) bad.push("الهامش " + Math.round(pct) + "٪ برة المدى المقبول (٣–١٦٪)");
+    if (!(m.body >= 20 && m.body <= Math.max(120, w * 0.12))) bad.push("حجم النص " + m.body + "px مش منطقي على عرض " + w);
+    const typo = spec.sections.find(s => s.h === "الخطوط بالترتيب");
+    if (typo) {
+      const nums = typo.rows.map(r => parseInt(String(r.v).replace(/[^\d].*$/, ""), 10)).filter(n => n > 0);
+      for (let i = 1; i < nums.length; i++) if (nums[i] > nums[i - 1]) { bad.push("ترتيب الخطوط مش تنازلي (" + nums.join(" · ") + ")"); break; }
+    }
+    if (!spec.rules.length) bad.push("مفيش قواعد مكتبة مرتبطة");
+    return bad;
+  }
+
+  /* التشغيل: القواعد أولًا، وبعدين الموديل لو متاح، والقواعد تفصل في الأرقام */
+  async function runAsync(text, RULES, opts) {
+    const p = parse(text);
+    let model = null, notes = [], source = "rules", error = null;
+    const useModel = !(opts && opts.noModel) && ModelLayer.ready();
+    if (useModel) {
+      const res = await ModelLayer.ask(text, opts && opts.timeout);
+      if (res.ok) {
+        const merged = mergeModel(p, res.json);
+        notes = merged.notes; model = res; source = "model";
+      } else { error = res.error; }
+    }
+    const spec = build(p, RULES || []);
+    const problems = validateSpec(spec, p);
+    spec.source = source;
+    spec.model = model ? model.model : null;
+    spec.modelMs = model ? model.ms : null;
+    spec.modelError = error;
+    spec.modelNotes = notes;
+    spec.problems = problems;
+    return { p: p, spec: spec, source: source, error: error, notes: notes };
+  }
+
+  const API = { version: VERSION, norm: norm, contrast: contrast, parse: parse, build: build, run: function (t, rules) { return build(parse(t), rules); }, runAsync: runAsync, mergeModel: mergeModel, validateSpec: validateSpec, renderHTML: renderHTML, toText: toText, ModelLayer: ModelLayer, KILO: KILO, TYPES: TYPES, PALETTES: PALETTES, MODES: MODES, PLATFORMS: PLATFORMS, AUDIENCES: AUDIENCES, ELEMENTS: ELEMENTS };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   root.BriefEngine = API;
 })(typeof window !== "undefined" ? window : globalThis);

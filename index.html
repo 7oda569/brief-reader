@@ -39,23 +39,29 @@
   <div id="out"></div>
 
   <div class="card settings">
-    <span class="lbl">موديل (اختياري — مقفول دلوقتي)</span>
-    <div class="st off" id="mStat">الموديل مش متوصّل — القواعد شغالة لوحدها.</div>
+    <span class="lbl">الموديل (اختياري — شغال افتراضيًا على Kilo)</span>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#EFDFCE;margin-bottom:8px">
+      <input type="checkbox" id="useM" style="width:auto;margin:0">
+      استخدم الموديل في قراءة البريف
+    </label>
+    <div class="st off" id="mStat">بيفحص…</div>
+    <div class="bunk" style="margin-top:9px"><b>قبل ما تكتب أي بريف:</b> بعض مزوّدي Kilo بيسجّلوا الطلبات ويستخدموها في التدريب. ممنوع تكتب بيانات شخصية أو سرية (أرقام، عناوين، أسرار شغل) — البريف بيسيب جهازك ويروح للمزوّد. لو مش مرتاح، اقفل الموديل وشغّل القواعد بس.</div>
     <div class="row2" style="margin-top:9px">
       <select id="mProv">
-        <option value="">بدون موديل</option>
+        <option value="">بدون موديل (القواعد بس)</option>
+        <option value="kilo">Kilo AI Gateway (مجاني)</option>
         <option value="openai">OpenAI-compatible</option>
         <option value="gemini">Google Gemini</option>
       </select>
-      <input type="text" id="mModel" placeholder="اسم الموديل (اختياري)">
+      <input type="text" id="mModel" placeholder="اسم الموديل (kilo-auto/free)">
     </div>
-    <input type="text" id="mBase" placeholder="Base URL (اختياري)" style="margin-top:8px;display:none">
-    <input type="password" id="mKey" placeholder="المفتاح — بيتخزن في المتصفح ده بس" style="margin-top:8px" autocomplete="off">
+    <input type="text" id="mBase" placeholder="Base URL" style="margin-top:8px;display:none">
+    <input type="password" id="mKey" placeholder="مفتاح (اختياري — بيتخزن في المتصفح ده بس)" style="margin-top:8px" autocomplete="off">
     <div class="row2" style="margin-top:8px">
       <button class="btn ghost" id="mSave" type="button" style="margin:0">احفظ</button>
-      <button class="btn ghost" id="mClear" type="button" style="margin:0">امسح المفتاح</button>
+      <button class="btn ghost" id="mClear" type="button" style="margin:0">رجّع الافتراضي</button>
     </div>
-    <p class="note"><b>مهم:</b> مفيش أي مفتاح في كود الصفحة. المفتاح اللي تكتبه بيتخزن في متصفحك بس، وبيتبعت للمزوّد اللي تختاره انت. الموديل مش موصول دلوقتي والقواعد شغالة من غيره.</p>
+    <p class="note"><b>مهم:</b> مفيش أي مفتاح في كود الصفحة. Kilo شغال من غير مفتاح أصلًا، وأي مفتاح تكتبه بيتخزن في متصفحك بس. القواعد هي اللي بتحسب كل الأرقام وتفحصها، والموديل بيساعد في فهم الكلام بس.</p>
   </div>
 
   <div class="card">
@@ -74,6 +80,23 @@
   </footer>
 </div>
 <script src="./brief-engine.js"></script>
+<script type="module">
+  import { createKilo } from './kilo-client.js';
+  const kilo = createKilo();
+  window.KILO = kilo;
+  if (window.BriefEngine) {
+    window.BriefEngine.ModelLayer.ask = async function (text, timeoutMs) {
+      const t0 = Date.now();
+      try {
+        const r = await kilo.askJSON({ system: "أنت قارئ بريفات تصميم. رد بـ JSON صالح بس، من غير أي شرح.", user: window.BriefEngine.ModelLayer.prompt(text), max_tokens: 1200 });
+        return { ok: true, json: r.data, model: r.meta.model, ms: Date.now() - t0, raw: String(r.meta.text || "").slice(0, 300) };
+      } catch (e) {
+        return { ok: false, error: (e && e.message ? e.message : String(e)) + (e && e.status ? " (" + e.status + ")" : ""), ms: Date.now() - t0 };
+      }
+    };
+    window.dispatchEvent(new Event("kilo-ready"));
+  }
+</script>
 <script>
 const $=s=>document.querySelector(s);
 let RULES=null;
@@ -83,48 +106,65 @@ fetch("./brief-rules.json",{cache:"no-store"})
   .then(d=>{RULES=d.rules;})
   .catch(e=>{console.warn("rules",e);});
 
-function showModelState(){
-  const c=BriefEngine.ModelLayer.cfg();
+function modelState(){
+  const c=BriefEngine.ModelLayer.effective();
   const st=$("#mStat");
-  if(c&&c.key){st.className="st on";st.textContent="الموديل متظبط: "+(c.provider||"")+" "+(c.model||"")+" — القواعد شغالة، والموديل جاهز تحت أمرك.";}
-  else {st.className="st off";st.textContent="الموديل مش متوصّل — القواعد شغالة لوحدها.";}
-  if(c){$("#mProv").value=c.provider||"";$("#mModel").value=c.model||"";$("#mBase").value=c.base||"";}
-  $("#mBase").style.display=($("#mProv").value==="openai")?"block":"none";
+  if(c){st.className="st on";st.textContent="الموديل شغال: "+(c.provider==="kilo"?"Kilo AI Gateway":c.provider)+" · "+c.model+(c.key?" · بمفتاحك":" · من غير مفتاح");$("#useM").checked=true;}
+  else {st.className="st off";st.textContent="الموديل مقفول — القواعد شغالة لوحدها.";$("#useM").checked=false;}
 }
-$("#mProv").onchange=()=>{$("#mBase").style.display=($("#mProv").value==="openai")?"block":"none";};
+$("#useM").onchange=()=>{
+  if($("#useM").checked){BriefEngine.ModelLayer.clear();}
+  else {BriefEngine.ModelLayer.save({disabled:true});}
+  modelState();
+};
 $("#mSave").onclick=()=>{
   const provider=$("#mProv").value;
-  if(!provider){BriefEngine.ModelLayer.clear();showModelState();return;}
+  if(!provider){BriefEngine.ModelLayer.clear();modelState();return;}
   BriefEngine.ModelLayer.save({provider:provider,model:$("#mModel").value.trim(),base:$("#mBase").value.trim(),key:$("#mKey").value.trim()});
-  $("#mKey").value="";showModelState();
+  $("#mKey").value="";modelState();
 };
-$("#mClear").onclick=()=>{BriefEngine.ModelLayer.clear();$("#mKey").value="";showModelState();};
+$("#mClear").onclick=()=>{BriefEngine.ModelLayer.clear();$("#mKey").value="";modelState();};
+$("#mProv").onchange=()=>{$("#mBase").style.display=($("#mProv").value==="openai"||$("#mProv").value==="gemini")?"block":"none";};
 
 function fallback(txt,cb){const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");cb();}catch(e){alert("انسخ يدوي");}document.body.removeChild(ta);}
 
-function render(text){
+function srcBar(res){
+  const s=res.spec;
+  let cls="st "+(res.source==="model"?"on":"off");
+  let txt = res.source==="model" ? ("الرد جه من الموديل: "+s.model+" · "+s.modelMs+"ms — والقواعد حسبت الأرقام وفحصتها")
+          : ("الرد من القواعد (من غير موديل)"+(res.error?(" — الموديل مردّش: "+res.error):""));
+  let extra = (s.modelNotes&&s.modelNotes.length) ? '<div class="bunk" style="margin-top:8px"><b>ملاحظات على رد الموديل:</b> '+s.modelNotes.map(x=>'<div>· '+x+'</div>').join("")+'</div>' : '';
+  let prob = (s.problems&&s.problems.length) ? '<div class="bunk" style="margin-top:8px"><b>فحص القواعد لقى:</b> '+s.problems.map(x=>'<div>· '+x+'</div>').join("")+'</div>' : '';
+  return '<div class="card" style="padding:10px 12px"><div class="'+cls+'" style="margin:0">'+txt+'</div>'+extra+prob+'</div>';
+}
+
+async function render(text){
   const box=$("#out");
   if(!RULES){box.innerHTML='<div class="card bempty">ملف القواعد لسه بيحمّل… دوس تاني بعد ثانية.</div>';return;}
   const t=String(text||"").trim();
   if(!t){box.innerHTML='<div class="card bempty">اكتب البريف الأول.</div>';return;}
-  const p=BriefEngine.parse(t);
-  const spec=BriefEngine.build(p,RULES);
-  let html=BriefEngine.renderHTML(spec);
-  if(p.unknown&&p.unknown.length) html='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+p.unknown.map(w=>'«'+w+'»').join('، ')+' — اشرحهولي بكلمة تانية، وأنا مش هخمنه.</div>'+html;
+  const btn=$("#go"); btn.disabled=true; const old=btn.textContent; btn.textContent="بقرأ…";
+  box.innerHTML='<div class="card bempty">لحظة — بقرأ البريف…</div>';
+  let res;
+  try { res = await BriefEngine.runAsync(t, RULES); }
+  catch(e){ const p=BriefEngine.parse(t); res={p:p,spec:BriefEngine.build(p,RULES),source:"rules",error:String(e)}; }
+  btn.disabled=false; btn.textContent=old;
+  let html=srcBar(res)+BriefEngine.renderHTML(res.spec);
+  if(res.p.unknown&&res.p.unknown.length) html='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+res.p.unknown.map(w=>'«'+w+'»').join('، ')+' — اشرحهولي بكلمة تانية، وأنا مش هخمنه.</div>'+html;
   html+='<button class="btn" id="copy" type="button">انسخ المواصفات</button>';
   box.innerHTML=html;
   $("#copy").onclick=()=>{
-    const txt=BriefEngine.toText(spec);
+    const txt=BriefEngine.toText(res.spec);
     const done=()=>{const b=$("#copy");b.textContent="اتنسخ ✓";b.classList.add("copied");setTimeout(()=>{b.textContent="انسخ المواصفات";b.classList.remove("copied");},1500);};
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(()=>fallback(txt,done));}else fallback(txt,done);
   };
-  window.__last={p:p,spec:spec};
+  window.__last=res;
 }
 
 $("#go").onclick=()=>render($("#brief").value);
 document.querySelectorAll("#ex .chip").forEach(b=>b.onclick=()=>{$("#brief").value=b.dataset.t;render(b.dataset.t);});
 $("#brief").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")render($("#brief").value);});
-showModelState();
+modelState();
 const q=new URLSearchParams(location.search).get("brief");
 if(q){$("#brief").value=q;render(q);}
 </script>
