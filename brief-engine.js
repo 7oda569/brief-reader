@@ -895,7 +895,65 @@
     return { p: p, spec: spec, source: source, error: error, notes: notes };
   }
 
-  const API = { version: VERSION, norm: norm, contrast: contrast, parse: parse, build: build, run: function (t, rules) { return build(parse(t), rules); }, runAsync: runAsync, mergeModel: mergeModel, validateSpec: validateSpec, renderHTML: renderHTML, toText: toText, ModelLayer: ModelLayer, KILO: KILO, TYPES: TYPES, PALETTES: PALETTES, MODES: MODES, PLATFORMS: PLATFORMS, AUDIENCES: AUDIENCES, ELEMENTS: ELEMENTS };
+  /* ============================================================
+     5) عقد التسليم لبيكسلز (وأي محرر): نفس الـschema المتفق عليه
+     {w,h,margin_px,grid,colors,fonts,sizes}
+     ============================================================ */
+  function handoffSpec(spec) {
+    if (!spec || !spec.sections) return null;
+    const find = h => spec.sections.find(x => x.h === h) || { rows: [] };
+    const row = (h, k) => find(h).rows.find(r => String(r.k).indexOf(k) === 0);
+    const num = v => { const m = String(v == null ? "" : v).match(/\d+/); return m ? +m[0] : 0; };
+
+    const marginRow = row("المقاس والمنطقة الآمنة", "الهامش الآمن");
+    const gridRow = row("الشبكة والتقسيم", "الشبكة");
+    const gtxt = gridRow ? String(gridRow.v) : "";
+    const colors = find("الألوان").rows
+      .filter(r => /#[0-9A-Fa-f]{6}/.test(String(r.k)))
+      .map(r => ({
+        hex: (String(r.k).match(/#[0-9A-Fa-f]{6}/) || [""])[0],
+        name: String(r.k).split("#")[0].trim(),
+        pct: num(r.v),
+        role: (String(r.v).split("—")[1] || "").trim()
+      }));
+
+    const typo = find("الخطوط بالترتيب").rows;
+    const pick = (k, idx) => {
+      const r = typo.find(x => String(x.k).indexOf(k) === 0) || typo[idx];
+      if (!r) return { px: 0, font: "", weight: 0 };
+      const v = String(r.v);
+      return {
+        px: num(v),
+        weight: (v.match(/وزن\s*(\d+)/) || [, 0])[1] | 0,
+        font: (v.split("·").map(x => x.trim()).filter(x => /^[A-Za-z ]+$/.test(x))[0] || "")
+      };
+    };
+    const heroRow = typo[0] || { k: "", v: "" };
+    const sizes = {
+      hero: num(heroRow.v) || pick("العنوان", 1).px,
+      head: pick("العنوان", 1).px,
+      sub: pick("المساند", 2).px,
+      body: pick("النص", 3).px,
+      detail: pick("التفاصيل", 4).px
+    };
+    const bodyFont = pick("النص", 3).font || "Cairo";
+    const titleFont = pick("العنوان", 1).font || bodyFont;
+
+    return {
+      w: spec.meta.w, h: spec.meta.h,
+      margin_px: marginRow ? num(marginRow.v) : 0,
+      grid: { cols: num(gtxt) || 12, gutter: num((gtxt.match(/فاصل\s*\d+/) || [""])[0]) || 16 },
+      colors: colors,
+      fonts: { title: titleFont, body: bodyFont },
+      sizes: sizes,
+      type: spec.meta.type, format: spec.meta.format, platform: spec.meta.platform,
+      audience: spec.meta.audience,
+      rules: (spec.rules || []).map(r => r.n),
+      signature: spec.signature
+    };
+  }
+
+  const API = { version: VERSION, norm: norm, contrast: contrast, parse: parse, build: build, run: function (t, rules) { return build(parse(t), rules); }, runAsync: runAsync, mergeModel: mergeModel, validateSpec: validateSpec, renderHTML: renderHTML, toText: toText, handoffSpec: handoffSpec, ModelLayer: ModelLayer, KILO: KILO, TYPES: TYPES, PALETTES: PALETTES, MODES: MODES, PLATFORMS: PLATFORMS, AUDIENCES: AUDIENCES, ELEMENTS: ELEMENTS };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   root.BriefEngine = API;
 })(typeof window !== "undefined" ? window : globalThis);

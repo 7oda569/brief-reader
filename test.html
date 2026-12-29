@@ -22,6 +22,7 @@
   </header>
 
   <div class="card" id="checks"></div>
+  <div class="card" id="mlive"><span class="lbl">بروفات الموديل الحيّة (٣ بريفات — رد حقيقي من Kilo)</span><div id="mout" class="note">بيشتغل…</div></div>
   <div class="card" id="summary"></div>
   <div id="list"></div>
 
@@ -94,6 +95,39 @@ function renderSummary(){
   }).join("");
   $("#summary").innerHTML='<span class="lbl">الخلاصة — كل بريف طلع منه إيه</span><div style="overflow-x:auto"><table><tr><th>#</th><th>النوع</th><th>المقاس</th><th>الوضع</th><th>الباليت</th><th>نص</th><th>قواعد</th><th>ثقة</th></tr>'+rows+'</table></div>';
 }
+
+
+/* ===== بروفات الموديل الحيّة: ٣ بريفات لازم كلها ترد من الموديل ===== */
+const MODEL_BRIEFS=[
+ "بوستر ماتش كورة، ١٠٨٠×١٣٥٠، الأهلي ضد الزمالك، الجمعة ٨ مساءً، على فيسبوك",
+ "غلاف ريل، ١٠٨٠×١٩٢٠، محتوى ديني، آية «إن الله جميل يحب جماله»",
+ "إعلان لمنتج سيروم بشرة، ١٠٨٠×١٣٥٠، إنستجرام، للبنات، السعر ٢٥٠ جنيه وخصم ٢٠٪"
+];
+async function runLive(){
+  const box=document.getElementById("mout");
+  if(!RULES){ box.textContent="القواعد لسه بتحمّل…"; return; }
+  if(!window.BriefEngine || !window.BriefEngine.ModelLayer.ready()){ box.innerHTML='<span class="fail2">الموديل مش متاح في المتصفح ده — القواعد بس.</span>'; return; }
+  box.textContent="ببعت الـ٣ بريفات للموديل…";
+  const rows=[]; let modelCount=0;
+  for(const b of MODEL_BRIEFS){
+    let r;
+    try { r = await window.BriefEngine.runAsync(b, RULES); }
+    catch(e){ r = { source:"rules", error:String(e), spec:{}, p:{} }; }
+    if(r.source==="model") modelCount++;
+    const s=r.spec||{};
+    rows.push({brief:b, source:r.source, model:s.model||"—", ms:s.modelMs||0, err:r.error||"", type:(r.p&&r.p.typeName)||"—", size:s.meta?(s.meta.w+"×"+s.meta.h):"—", body:s.meta?s.meta.body:"—"});
+  }
+  const ok=modelCount===MODEL_BRIEFS.length;
+  const head='<div class="st '+(ok?"on":"off")+'" style="margin-bottom:8px">'+(ok?"٣ من ٣ ردوا من الموديل ✓":"ردّوا من الموديل: "+modelCount+" من ٣ — الباقي رجع للقواعد")+'</div>';
+  const list=rows.map((r,i)=>'<div style="border:1px solid rgba(200,145,62,.25);border-radius:10px;padding:8px 10px;margin-bottom:7px;background:#3B0111">'
+    +'<div style="font-size:12px;color:#F6E9D6;line-height:1.7">'+(i+1)+'. '+r.brief+'</div>'
+    +'<div class="tfacts" style="margin-top:6px"><span class="bbadge">'+(r.source==="model"?"من الموديل":"من القواعد")+'</span><span class="bbadge">'+r.model+'</span><span class="bbadge">'+r.ms+'ms</span><span class="bbadge">'+r.type+'</span><span class="bbadge">'+r.size+'</span><span class="bbadge">نص '+r.body+'px</span></div>'
+    +(r.err?'<div class="note" style="color:#F0A9B4">'+r.err+'</div>':'')
+    +'</div>').join("");
+  box.innerHTML=head+list;
+  window.__live={ok:ok,modelCount:modelCount,rows:rows};
+}
+setTimeout(runLive, 400);
 
 function renderList(){
   $("#list").innerHTML=RUNS.map((r,i)=>{
