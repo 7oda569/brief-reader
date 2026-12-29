@@ -153,7 +153,17 @@ async function render(text){
   let html=srcBar(res)+BriefEngine.renderHTML(res.spec);
   if(res.p.unknown&&res.p.unknown.length) html='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+res.p.unknown.map(w=>'«'+w+'»').join('، ')+' — اشرحهولي بكلمة تانية، وأنا مش هخمنه.</div>'+html;
   html+='<button class="btn" id="copy" type="button">انسخ المواصفات</button>';
+  html+='<button class="btn ghost" id="toPx" type="button" style="margin-top:8px">افتح في بيكسلز ↗</button>';
   box.innerHTML=html;
+  $("#toPx").onclick=()=>{
+    try {
+      const h = BriefEngine.handoffSpec(res.spec);
+      localStorage.setItem("pixexls.brief.spec", JSON.stringify(h));
+      const b=$("#toPx"); b.textContent="اتحفظ — بيفتح بيكسلز…";
+      window.open("https://7oda569.github.io/pixexls/", "_blank", "noopener");
+      setTimeout(()=>{b.textContent="افتح في بيكسلز ↗";},2500);
+    } catch(e) { alert("مش قادر أحفظ المواصفات: " + e.message); }
+  };
   $("#copy").onclick=()=>{
     const txt=BriefEngine.toText(res.spec);
     const done=()=>{const b=$("#copy");b.textContent="اتنسخ ✓";b.classList.add("copied");setTimeout(()=>{b.textContent="انسخ المواصفات";b.classList.remove("copied");},1500);};
