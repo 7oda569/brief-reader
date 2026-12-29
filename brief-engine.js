@@ -669,6 +669,10 @@
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  /* عزل الأرقام عشان الاتجاه ما يقلبهاش في النص العربي */
+  function iso(t) {
+    return String(t).replace(/(\d[\d.,]*(?:\s?[×x:]\s?\d[\d.,]*)?(?:\s?(?:px|pt|dpi|٪|%|سم|ملم|MB))?)/g, "\u2066$1\u2069");
+  }
   function renderHTML(spec) {
     if (!spec) return "";
     const badge = b => `<span class="bbadge">${esc(b)}</span>`;
@@ -678,21 +682,21 @@
     spec.sections.forEach((s, i) => {
       h += `<div class="bsec"><h4><span class="bn">${i + 1}</span>${esc(s.h)}</h4>`;
       s.rows.forEach(r => {
-        h += `<div class="brow"><div class="bk">${esc(r.k)}</div><div class="bv">${esc(r.v)}${r.src ? `<small>${esc(r.src)}</small>` : ""}</div></div>`;
+        h += `<div class="brow"><div class="bk">${esc(r.k)}</div><div class="bv">${iso(esc(r.v))}${r.src ? `<small>${iso(esc(r.src))}</small>` : ""}</div></div>`;
       });
       h += `</div>`;
     });
     if (spec.rules.length) {
       h += `<div class="bsec"><h4><span class="bn">${spec.sections.length + 1}</span>قواعد من المكتبة (${spec.rules.length})</h4>`;
       spec.rules.forEach(r => {
-        h += `<div class="brule"><span class="brn">${r.n}</span><div><p>${esc(r.t)}</p><small>${esc(r.v)}${r.g ? " · " + esc(r.g) : ""}</small></div></div>`;
+        h += `<div class="brule"><span class="brn">${r.n}</span><div><p>${iso(esc(r.t))}</p><small>${iso(esc(r.v))}${r.g ? " · " + esc(r.g) : ""}</small></div></div>`;
       });
       h += `</div>`;
     }
-    h += `<div class="bsec"><h4><span class="bn">${spec.sections.length + 2}</span>خطوات التنفيذ في بيكسلز</h4><ol class="bsteps">${spec.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`;
+    h += `<div class="bsec"><h4><span class="bn">${spec.sections.length + 2}</span>خطوات التنفيذ في بيكسلز</h4><ol class="bsteps">${spec.steps.map(s => `<li>${iso(esc(s))}</li>`).join("")}</ol></div>`;
     if (spec.fail) h += `<div class="bfail"><b>أكتر حاجة بتخرب النوع ده:</b> ${esc(spec.fail)}</div>`;
     if (spec.assumptions.length) {
-      h += `<div class="bsec bassum"><h4><span class="bn">${spec.sections.length + 3}</span>الافتراضات (عدّلها لو غلط)</h4><ul>${spec.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>`;
+      h += `<div class="bsec bassum"><h4><span class="bn">${spec.sections.length + 3}</span>الافتراضات (عدّلها لو غلط)</h4><ul>${spec.assumptions.map(a => `<li>${iso(esc(a))}</li>`).join("")}</ul></div>`;
     }
     h += `</div>`;
     return h;
