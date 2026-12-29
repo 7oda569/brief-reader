@@ -391,7 +391,14 @@
       const w = +m[1], h = +m[2];
       if (w >= 100 && h >= 100 && w <= 20000 && h <= 20000) {
         const ratio = Math.round((Math.max(w, h) / Math.min(w, h)) * 100) / 100;
-        const named = ratio === 1 ? "مربع 1:1" : ratio === 1.25 ? "4:5" : ratio === 1.78 ? "16:9" : ratio === 1.41 ? "A-series 1:1.41" : ratio === 1.91 ? "1.91:1" : (ratio === 1.5 ? "3:2" : "نسبة " + ratio + ":1");
+        const portrait = h > w;
+        const named = ratio === 1 ? "مربع 1:1"
+          : ratio === 1.25 ? (portrait ? "4:5" : "5:4")
+          : ratio === 1.78 ? (portrait ? "9:16" : "16:9")
+          : ratio === 1.33 ? (portrait ? "3:4" : "4:3")
+          : ratio === 1.41 ? "A-series 1:1.41"
+          : ratio === 1.91 ? "1.91:1"
+          : (ratio === 1.5 ? (portrait ? "2:3" : "3:2") : "نسبة " + ratio + ":1");
         return { w: w, h: h, label: named, src: "من البريف نفسه", assumed: false, dpi: (platform && platform.id === "print") || (w >= 2400 && h >= 2400) ? 300 : 0 };
       }
     }
@@ -732,7 +739,15 @@
 
   function sizeFromWH(w, h, src) {
     const ratio = Math.round((Math.max(w, h) / Math.min(w, h)) * 100) / 100;
-    const named = ratio === 1 ? "مربع 1:1" : ratio === 1.25 ? "4:5" : ratio === 1.78 ? "16:9" : ratio === 1.41 ? "A-series 1:1.41" : ratio === 1.91 ? "1.91:1" : ratio === 1.5 ? "3:2" : "نسبة " + ratio + ":1";
+    const portrait = h > w;
+    const named = ratio === 1 ? "مربع 1:1"
+      : ratio === 1.25 ? (portrait ? "4:5" : "5:4")
+      : ratio === 1.78 ? (portrait ? "9:16" : "16:9")
+      : ratio === 1.33 ? (portrait ? "3:4" : "4:3")
+      : ratio === 1.41 ? "A-series 1:1.41"
+      : ratio === 1.91 ? "1.91:1"
+      : ratio === 1.5 ? (portrait ? "2:3" : "3:2")
+      : "نسبة " + ratio + ":1";
     return { w: w, h: h, label: named, src: src || "من البريف نفسه", assumed: false, dpi: (w >= 2400 && h >= 2400) ? 300 : 0 };
   }
 
