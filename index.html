@@ -79,9 +79,9 @@
     قواعد المكتبة من <a href="https://7oda569.github.io/alpha-code/">الدستور</a> · <a href="./test.html">١٠ بريفات ونتايجهم</a>
   </footer>
 </div>
-<script src="./brief-engine.js"></script>
+<script src="./brief-engine.js?v=3"></script>
 <script type="module">
-  import { createKilo } from './kilo-client.js';
+  import { createKilo } from './kilo-client.js?v=3';
   const kilo = createKilo();
   window.KILO = kilo;
   if (window.BriefEngine) {
@@ -101,7 +101,7 @@
 const $=s=>document.querySelector(s);
 let RULES=null;
 
-fetch("./brief-rules.json",{cache:"no-store"})
+fetch("./brief-rules.json?v=3",{cache:"no-store"})
   .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
   .then(d=>{RULES=d.rules;})
   .catch(e=>{console.warn("rules",e);});
