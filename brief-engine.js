@@ -796,13 +796,33 @@
     const g = TYPES.find(t => t.kind === "genre" && t.id === m.type);
     if (g && g.id !== p.genre.id) { p.genre = g; used.push("النوع"); }
     else if (m.type && !g && m.type !== p.genre.id) notes.push("الموديل قال نوع مش في القائمة («" + m.type + "») — اترفض.");
-    const f = m.format ? TYPES.find(t => t.kind === "format" && t.id === m.format) : null;
-    if (f) { p.format = f; used.push("الصيغة"); }
+    let f = m.format ? TYPES.find(t => t.kind === "format" && t.id === m.format) : null;
+    if (f) {
+      /* الصيغة لازم تتوافق مع المنصة — ثمنيل على إنستجرام أو مطبوع على شاشة = مرفوض */
+      const pid = p.platform ? p.platform.id : null;
+      const okWith = { thumb: ["youtube"], print: ["print"], reel: ["instagram", "story", "whatsapp", "youtube"], carousel: ["instagram", "facebook", "linkedin"], banner: ["youtube", "facebook"] };
+      if (pid && okWith[f.id] && okWith[f.id].indexOf(pid) < 0) {
+        notes.push("الموديل قال صيغة «" + f.name + "» على منصة " + p.platform.name + " — مش متوافقة، اترفضت.");
+        f = null;
+      } else { p.format = f; used.push("الصيغة"); }
+    }
     const mw = m.width != null ? m.width : m.width_px, mh = m.height != null ? m.height : m.height_px;
     if (mw != null && mh != null) {
       const w = Math.round(+mw), h = Math.round(+mh);
       const ratio = Math.max(w, h) / Math.min(w, h);
-      if (w >= 100 && h >= 100 && w <= 20000 && h <= 20000 && ratio <= 4) { p.size = sizeFromWH(w, h, "من الموديل"); used.push("المقاس"); }
+      /* لو المنصة معروفة والبريف مذكرش مقاس صريح: مقاس الموديل لازم يطابق نسبة من نِسَب المنصة */
+      const briefHadSize = p.size && p.size.src === "من البريف نفسه";
+      let platformOk = true;
+      if (!briefHadSize && p.platform && p.platform.sizes && p.platform.sizes.length) {
+        platformOk = p.platform.sizes.some(function (sz) {
+          const r2 = Math.max(sz.w, sz.h) / Math.min(sz.w, sz.h);
+          return Math.abs(r2 - ratio) / r2 < 0.02;
+        });
+        if (!platformOk) notes.push("الموديل رجّع مقاس " + w + "×" + h + " مش من مقاسات " + p.platform.name + " — اترفض.");
+      }
+      if (briefHadSize && (p.size.w !== w || p.size.h !== h)) {
+        notes.push("البريف فيه مقاس صريح (" + p.size.w + "×" + p.size.h + ") — مقاس الموديل (" + w + "×" + h + ") اترفض، والبريف هو الحكم.");
+      } else if (w >= 100 && h >= 100 && w <= 20000 && h <= 20000 && ratio <= 4 && platformOk) { p.size = sizeFromWH(w, h, "من الموديل"); used.push("المقاس"); }
       else notes.push("الموديل رجّع مقاس مش منطقي (" + mw + "×" + mh + ") — اترفض، واستخدمت مقاس القواعد.");
     }
     if (m.platform) { const pl = PLATFORMS.find(x => x.id === m.platform); if (pl) { p.platform = pl; used.push("المنصة"); } else notes.push("منصة مش معروفة («" + m.platform + "») — اترفضت."); }
