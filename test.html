@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3B0111">
+<title>اختبار قارئ البريف — ١١ بريف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./brief.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="./index.html">↩ قارئ البريف</a>
+    <a href="https://7oda569.github.io/alpha-code/">الدستور</a>
+  </div>
+  <header>
+    <div class="logo">صفحة الاختبار</div>
+    <div class="sub" id="hsub">بشغّل البريفات…</div>
+  </header>
+
+  <div class="card" id="checks"></div>
+  <div class="card" id="summary"></div>
+  <div id="list"></div>
+
+  <footer style="text-align:center;font-size:10.5px;color:#C9A9A9;padding:12px 0 4px">
+    كل بريف بيتقرا بنفس المحرك اللي في <a href="./index.html">الأداة</a> — مفيش نتايج مكتوبة بإيدي.
+  </footer>
+</div>
+<script src="./brief-engine.js"></script>
+<script>
+const BRIEFS=[
+ "بوستر ماتش كورة، ١٠٨٠×١٣٥٠، الأهلي ضد الزمالك، الجمعة ٨ مساءً، على ملعب القاهرة، للجمهور على فيسبوك",
+ "تصميم تعليمي لمدرسة، مربع، إنستجرام، درس علوم للصف الثالث الإعدادي",
+ "غلاف ريل، ١٠٨٠×١٩٢٠، محتوى ديني، آية «إن الله جميل يحب الجمال»",
+ "إعلان لمنتج سيروم بشرة، ١٠٨٠×١٣٥٠، إنستجرام، للبنات، السعر ٢٥٠ جنيه وعليه خصم ٢٠٪",
+ "منيو كافيه اسمه قهوة وونس، A4 طباعة، فيه ٦ مشروبات وأسعارها",
+ "بوستر مناسبة، دعوة فرح، ١٠٨٠×١٣٥٠، القاعة في فندق، الجمعة ١٠ مساءً",
+ "ثمنيل يوتيوب لفيديو عن أسرار التصميم، الشخص على الشمال والنص على اليمين",
+ "بوست اقتباس لمحمد منير، مربع، إنستجرام، «لو بطلنا نحلم نموت»",
+ "كاروسيل ٥ صور، إنستجرام، عن أخطاء التصميم الشائعة",
+ "ملزمة مراجعة رياضيات للصف الثاني الثانوي، A4 طباعة، فيها أسئلة وأجوبة",
+ "اعمل حاجة حلوة للمدرسة بكرة"
+];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+let RULES=null, RUNS=[];
+fetch("./brief-rules.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{RULES=d.rules;run();}).catch(e=>{$("#hsub").textContent="ملف القواعد مش متاح: "+e.message;});
+
+function run(){
+  RUNS=BRIEFS.map(t=>{const p=BriefEngine.parse(t);return {t:t,p:p,spec:BriefEngine.build(p,RULES)};});
+  renderChecks(); renderSummary(); renderList();
+  $("#hsub").textContent=RUNS.length+" بريف · "+uniq(RUNS.map(r=>r.p.genre.id)).length+" نوع مختلف · "+uniq(RUNS.map(r=>r.spec.signature)).length+" مواصفة مختلفة";
+}
+function uniq(a){return Array.from(new Set(a));}
+
+function renderChecks(){
+  const types=uniq(RUNS.map(r=>r.p.genre.id));
+  const sigs=uniq(RUNS.map(r=>r.spec.signature));
+  const sizes=uniq(RUNS.map(r=>r.p.size.w+"×"+r.p.size.h));
+  const bodies=uniq(RUNS.map(r=>r.spec.meta.body));
+  const pals=uniq(RUNS.map(r=>r.spec.meta.palette));
+  const ruleSets=uniq(RUNS.map(r=>r.spec.rules.map(x=>x.n).join(",")));
+  const vague=RUNS[RUNS.length-1];
+  const printRun=RUNS.find(r=>r.p.platform&&r.p.platform.id==="print");
+  const storyRun=RUNS.find(r=>r.p.format&&r.p.format.id==="reel");
+  const checks=[
+    ["كل بريف طلّع مواصفات كاملة", RUNS.every(r=>r.spec&&r.spec.sections.length>=4)],
+    ["المواصفات مختلفة عن بعض ("+sigs.length+" من "+RUNS.length+")", sigs.length===RUNS.length],
+    ["٦ أنواع مختلفة على الأقل ("+types.length+")", types.length>=6],
+    ["٤ مقاسات مختلفة على الأقل ("+sizes.length+")", sizes.length>=4],
+    ["أحجام نص مختلفة ("+bodies.join(" / ")+")", bodies.length>=4],
+    ["باليتات مختلفة ("+pals.length+")", pals.length>=4],
+    ["مجموعات قواعد مختلفة ("+ruleSets.length+")", ruleSets.length>=6],
+    ["كل نتيجة فيها قواعد من المكتبة", RUNS.every(r=>r.spec.rules.length>=4&&r.spec.rules.every(x=>x.t!=="—"))],
+    ["كل نتيجة فيها خطوات تنفيذ", RUNS.every(r=>r.spec.steps.length>=6)],
+    ["كل نتيجة مكتوب فيها الافتراضات", RUNS.every(r=>r.spec.assumptions.length>=2)],
+    ["البريف الغامض بيسأل سؤال ومش بيقلّد الفهم", vague.p.confidence!=="high"&&!!vague.spec.question],
+    ["المطبوع بالنقطة (١١pt = ٤٦px) والتسليم CMYK", !!(printRun&&/CMYK/.test(JSON.stringify(printRun.spec.sections))&&printRun.spec.meta.body===46)],
+    ["الستوري/الريل فيها مناطق محجوزة", !!(storyRun&&/محجوزة/.test(JSON.stringify(storyRun.spec.sections)))]
+  ];
+  const pass=checks.filter(c=>c[1]).length;
+  $("#checks").innerHTML='<span class="lbl">الفحوص: '+pass+' من '+checks.length+'</span>'+
+    checks.map(c=>'<div class="brow"><div class="bk" style="flex:1;color:#F3E7D8">'+esc(c[0])+'</div><div class="bv" style="flex:0 0 auto;font-weight:700"><span class="'+(c[1]?"pass":"fail2")+'">'+(c[1]?"✓":"✗")+'</span></div></div>').join("");
+}
+
+function renderSummary(){
+  const rows=RUNS.map((r,i)=>{
+    const m=r.spec.meta;
+    return "<tr><td>"+(i+1)+"</td><td>"+esc(r.p.typeName)+"</td><td>"+m.w+"×"+m.h+"</td><td>"+esc(BriefEngine.MODES[m.mode].name)+"</td><td>"+esc(BriefEngine.PALETTES[m.palette].name.split("—")[0])+"</td><td>"+m.body+"px</td><td>"+r.spec.rules.length+"</td><td>"+(r.p.confidence==="high"?"واثق":r.p.confidence==="medium"?"متوسط":"ضعيف")+"</td></tr>";
+  }).join("");
+  $("#summary").innerHTML='<span class="lbl">الخلاصة — كل بريف طلع منه إيه</span><div style="overflow-x:auto"><table><tr><th>#</th><th>النوع</th><th>المقاس</th><th>الوضع</th><th>الباليت</th><th>نص</th><th>قواعد</th><th>ثقة</th></tr>'+rows+'</table></div>';
+}
+
+function renderList(){
+  $("#list").innerHTML=RUNS.map((r,i)=>{
+    const p=r.p, s=r.spec, m=s.meta;
+    const facts=[p.typeName,p.size.w+"×"+p.size.h,p.platform?p.platform.name:"من غير منصة",p.audience.name,"وضع "+BriefEngine.MODES[m.mode].name].concat(p.elements.map(e=>e.name));
+    let html='<details class="tbrief"'+(i===0?" open":"")+'><summary><span class="tnum">'+(i+1)+'</span><span>'+esc(p.typeName)+'</span><span class="tmeta">'+m.w+"×"+m.h+" · "+m.body+"px</span></summary><div class=\"tbody\">";
+    html+='<div class="tquote">'+esc(r.t)+'</div>';
+    html+='<div class="tfacts">'+facts.map(f=>'<span class="bbadge">'+esc(f)+'</span>').join("")+'</div>';
+    if(p.unknown&&p.unknown.length) html+='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+p.unknown.map(w=>'«'+esc(w)+'»').join('، ')+'</div>';
+    html+=BriefEngine.renderHTML(s);
+    html+='</div></details>';
+    return html;
+  }).join("");
+}
+</script>
+</body>
+</html>

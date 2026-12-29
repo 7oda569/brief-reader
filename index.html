@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3B0111">
+<title>قارئ البريف — الدستور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./brief.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="https://7oda569.github.io/alpha-code/">↩ الدستور</a>
+    <a href="./test.html">صفحة الاختبار ↗</a>
+  </div>
+  <header>
+    <div class="logo">قارئ البريف</div>
+    <div class="sub">اكتب بريف التصميم بكلامك → مواصفات كاملة مربوطة بمكتبة الدستور (١٥٩ قاعدة)</div>
+  </header>
+
+  <div class="card">
+    <span class="lbl">البريف</span>
+    <textarea id="brief" placeholder="مثال: بوستر ماتش كورة، ١٠٨٠×١٣٥٠، الأهلي ضد الزمالك، الجمعة ٨ مساءً، للجمهور على فيسبوك"></textarea>
+    <div class="chips" id="ex">
+      <button class="chip" type="button" data-t="بوستر ماتش كورة، ١٠٨٠×١٣٥٠، الأهلي ضد الزمالك، الجمعة ٨ مساءً، على ملعب القاهرة، للجمهور على فيسبوك">ماتش</button>
+      <button class="chip" type="button" data-t="تصميم تعليمي لمدرسة، مربع، إنستجرام، درس علوم للصف الثالث الإعدادي">تعليمي</button>
+      <button class="chip" type="button" data-t="غلاف ريل، ١٠٨٠×١٩٢٠، محتوى ديني، آية «إن الله جميل يحب الجمال»">ريل ديني</button>
+      <button class="chip" type="button" data-t="إعلان لمنتج سيروم بشرة، ١٠٨٠×١٣٥٠، إنستجرام، للبنات، السعر ٢٥٠ جنيه وعليه خصم ٢٠٪">إعلان منتج</button>
+      <button class="chip" type="button" data-t="منيو كافيه اسمه قهوة وونس، A4 طباعة، فيه ٦ مشروبات وأسعارها">منيو</button>
+      <button class="chip" type="button" data-t="بوستر مناسبة، دعوة فرح، ١٠٨٠×١٣٥٠، القاعة في فندق، الجمعة">مناسبة</button>
+    </div>
+    <button class="btn" id="go" type="button">اقرأ البريف</button>
+    <p class="note">قواعد ومطابقة نصية بس — من غير أي موديل ولا مفتاح. كل رقم هنا مربوط بقاعدة من مكتبة الدستور، ومكتوب تحت النتيجة كل افتراض عملته.</p>
+  </div>
+
+  <div id="out"></div>
+
+  <div class="card settings">
+    <span class="lbl">موديل (اختياري — مقفول دلوقتي)</span>
+    <div class="st off" id="mStat">الموديل مش متوصّل — القواعد شغالة لوحدها.</div>
+    <div class="row2" style="margin-top:9px">
+      <select id="mProv">
+        <option value="">بدون موديل</option>
+        <option value="openai">OpenAI-compatible</option>
+        <option value="gemini">Google Gemini</option>
+      </select>
+      <input type="text" id="mModel" placeholder="اسم الموديل (اختياري)">
+    </div>
+    <input type="text" id="mBase" placeholder="Base URL (اختياري)" style="margin-top:8px;display:none">
+    <input type="password" id="mKey" placeholder="المفتاح — بيتخزن في المتصفح ده بس" style="margin-top:8px" autocomplete="off">
+    <div class="row2" style="margin-top:8px">
+      <button class="btn ghost" id="mSave" type="button" style="margin:0">احفظ</button>
+      <button class="btn ghost" id="mClear" type="button" style="margin:0">امسح المفتاح</button>
+    </div>
+    <p class="note"><b>مهم:</b> مفيش أي مفتاح في كود الصفحة. المفتاح اللي تكتبه بيتخزن في متصفحك بس، وبيتبعت للمزوّد اللي تختاره انت. الموديل مش موصول دلوقتي والقواعد شغالة من غيره.</p>
+  </div>
+
+  <div class="card">
+    <span class="lbl">الحدود — اقراها قبل ما تعتمد على النتيجة</span>
+    <p class="note" style="margin-top:0">
+      · القراءة نصية: الكلمات اللي مش في القاموس مش بتتفهم — بتظهرلك في «مش فاهم الجزء ده» بدل ما تتخمن.<br>
+      · مش بيشوف صور ولا مرفقات، ومش بيقيس تصميم موجود — ده شغل «المدقّق» في الدستور.<br>
+      · مش بيحكم على الذوق ولا يكتب كوبي — بيحدد الأرقام والقياسات والقواعد.<br>
+      · لو النوع مش واضح بيسأل سؤال واحد، وبيسيب المواصفات على النوع العام بدل ما يقلّد الفهم.<br>
+      · الأرقام محسوبة من المقاس والوضع (زي مولّد المواصفات في الدستور) — مفيش أرقام مخترعة.
+    </p>
+  </div>
+
+  <footer style="text-align:center;font-size:10.5px;color:#C9A9A9;padding:12px 0 4px">
+    قواعد المكتبة من <a href="https://7oda569.github.io/alpha-code/">الدستور</a> · <a href="./test.html">١٠ بريفات ونتايجهم</a>
+  </footer>
+</div>
+<script src="./brief-engine.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let RULES=null;
+
+fetch("./brief-rules.json",{cache:"no-store"})
+  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(d=>{RULES=d.rules;})
+  .catch(e=>{console.warn("rules",e);});
+
+function showModelState(){
+  const c=BriefEngine.ModelLayer.cfg();
+  const st=$("#mStat");
+  if(c&&c.key){st.className="st on";st.textContent="الموديل متظبط: "+(c.provider||"")+" "+(c.model||"")+" — القواعد شغالة، والموديل جاهز تحت أمرك.";}
+  else {st.className="st off";st.textContent="الموديل مش متوصّل — القواعد شغالة لوحدها.";}
+  if(c){$("#mProv").value=c.provider||"";$("#mModel").value=c.model||"";$("#mBase").value=c.base||"";}
+  $("#mBase").style.display=($("#mProv").value==="openai")?"block":"none";
+}
+$("#mProv").onchange=()=>{$("#mBase").style.display=($("#mProv").value==="openai")?"block":"none";};
+$("#mSave").onclick=()=>{
+  const provider=$("#mProv").value;
+  if(!provider){BriefEngine.ModelLayer.clear();showModelState();return;}
+  BriefEngine.ModelLayer.save({provider:provider,model:$("#mModel").value.trim(),base:$("#mBase").value.trim(),key:$("#mKey").value.trim()});
+  $("#mKey").value="";showModelState();
+};
+$("#mClear").onclick=()=>{BriefEngine.ModelLayer.clear();$("#mKey").value="";showModelState();};
+
+function fallback(txt,cb){const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");cb();}catch(e){alert("انسخ يدوي");}document.body.removeChild(ta);}
+
+function render(text){
+  const box=$("#out");
+  if(!RULES){box.innerHTML='<div class="card bempty">ملف القواعد لسه بيحمّل… دوس تاني بعد ثانية.</div>';return;}
+  const t=String(text||"").trim();
+  if(!t){box.innerHTML='<div class="card bempty">اكتب البريف الأول.</div>';return;}
+  const p=BriefEngine.parse(t);
+  const spec=BriefEngine.build(p,RULES);
+  let html=BriefEngine.renderHTML(spec);
+  if(p.unknown&&p.unknown.length) html='<div class="bunk"><b>مش فاهم الجزء ده:</b> '+p.unknown.map(w=>'«'+w+'»').join('، ')+' — اشرحهولي بكلمة تانية، وأنا مش هخمنه.</div>'+html;
+  html+='<button class="btn" id="copy" type="button">انسخ المواصفات</button>';
+  box.innerHTML=html;
+  $("#copy").onclick=()=>{
+    const txt=BriefEngine.toText(spec);
+    const done=()=>{const b=$("#copy");b.textContent="اتنسخ ✓";b.classList.add("copied");setTimeout(()=>{b.textContent="انسخ المواصفات";b.classList.remove("copied");},1500);};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(()=>fallback(txt,done));}else fallback(txt,done);
+  };
+  window.__last={p:p,spec:spec};
+}
+
+$("#go").onclick=()=>render($("#brief").value);
+document.querySelectorAll("#ex .chip").forEach(b=>b.onclick=()=>{$("#brief").value=b.dataset.t;render(b.dataset.t);});
+$("#brief").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")render($("#brief").value);});
+showModelState();
+const q=new URLSearchParams(location.search).get("brief");
+if(q){$("#brief").value=q;render(q);}
+</script>
+</body>
+</html>
