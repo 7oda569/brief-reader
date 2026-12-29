@@ -830,7 +830,7 @@
     if (!(m.body >= 20 && m.body <= Math.max(120, w * 0.12))) bad.push("حجم النص " + m.body + "px مش منطقي على عرض " + w);
     const typo = spec.sections.find(s => s.h === "الخطوط بالترتيب");
     if (typo) {
-      const nums = typo.rows.map(r => parseInt(String(r.v).replace(/[^\d].*$/, ""), 10)).filter(n => n > 0);
+      const nums = typo.rows.filter(r => /^\d+\s*px/.test(String(r.v))).map(r => parseInt(String(r.v).replace(/[^\d].*$/, ""), 10)).filter(n => n > 0);
       for (let i = 1; i < nums.length; i++) if (nums[i] > nums[i - 1]) { bad.push("ترتيب الخطوط مش تنازلي (" + nums.join(" · ") + ")"); break; }
     }
     if (!spec.rules.length) bad.push("مفيش قواعد مكتبة مرتبطة");
