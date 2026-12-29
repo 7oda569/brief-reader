@@ -104,7 +104,15 @@ const MODEL_BRIEFS=[
  "إعلان لمنتج سيروم بشرة، ١٠٨٠×١٣٥٠، إنستجرام، للبنات، السعر ٢٥٠ جنيه وخصم ٢٠٪"
 ];
 async function runLive(){
-  const box=document.getElementById("mout");
+  let box=document.getElementById("mout");
+  if(!box){
+    const card=document.createElement("div");
+    card.className="card";
+    card.innerHTML='<span class="lbl">بروفات الموديل الحيّة (٣ بريفات — رد حقيقي من Kilo)</span><div id="mout" class="note">بيشتغل…</div>';
+    const checks=document.getElementById("checks");
+    checks.parentNode.insertBefore(card, checks.nextSibling);
+    box=document.getElementById("mout");
+  }
   if(!RULES){ box.textContent="القواعد لسه بتحمّل…"; return; }
   if(!window.BriefEngine || !window.BriefEngine.ModelLayer.ready()){ box.innerHTML='<span class="fail2">الموديل مش متاح في المتصفح ده — القواعد بس.</span>'; return; }
   box.textContent="ببعت الـ٣ بريفات للموديل…";
